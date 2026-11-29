@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kelime Avı</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f3ff;--card:#fff;--ink:#1d1b2e;--mut:#6b6880;--pri:#6c3df5;--ok:#1a9f5b;--bad:#d93654;--hl:#ffe27a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14122a;--card:#201d3d;--ink:#f0eeff;--mut:#a6a2c8;--pri:#9b7bff;--ok:#43d58a;--bad:#ff6b85;--hl:#7a6420;color-scheme:dark}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:8px 0 4px;font-size:2rem}p.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--pri);color:#fff;font-weight:600}
+button.alt{background:transparent;color:var(--pri);border:2px solid var(--pri)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.search-row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.search-row input{margin:0;flex:1}
+.search-row button{padding:10px 18px;white-space:nowrap}
+.bar{display:flex;justify-content:space-between;color:var(--mut);font-weight:600;flex-wrap:wrap;gap:6px}
+.word{font-size:2.4rem;font-weight:800;text-align:center;color:var(--pri);margin:6px 0}
+.timer{height:8px;background:var(--bg);border-radius:6px;overflow:hidden}.timer i{display:block;height:100%;background:var(--pri);width:100%}
+.song{text-align:left;width:100%;margin:6px 0;background:var(--bg);color:var(--ink);border:2px solid transparent}
+.song small{display:block;color:var(--mut);font-weight:400}
+.song.used{opacity:.5}
+.lyrics{font-size:1.2rem;line-height:2;max-height:360px;overflow-y:auto;padding-right:6px}
+.w{cursor:pointer;padding:1px 3px;border-radius:6px}
+.w.found{background:var(--hl)}.w.wrong{background:var(--bad);color:#fff}
+.msg{min-height:1.5em;font-weight:600;margin-top:8px}
+.big{font-size:3rem;text-align:center;margin:8px 0}
+.hide{display:none}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:8px;background:var(--bg);color:var(--pri);font-weight:700;margin-left:6px}
+input,textarea{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--mut);background:var(--bg);color:var(--ink);margin:6px 0}
+textarea{min-height:110px}
+</style></head><body><main>
+<h1>Kelime Avı <span class="badge" id="gStatus">Genius Bağlanıyor...</span></h1>
+<p class="sub">Bir kelime verilir. Doğru şarkıyı aç, süre bitmeden kelimeyi işaretle.</p>
+
+<section id="menu" class="card">
+  <p><b>Nasıl oynanır?</b> Her turda bir kelime gelir. Genius üzerinden istediğin şarkıyı aratıp sözlerine bakarsın. Kelime orada yoksa bir hakkın yanar. Varsa geçtiği bir yere dokunman yeterli.</p>
+  <div class="row"><button id="solo">Tek kişilik</button><button id="duo" class="alt">İki kişi (aynı cihaz)</button></div>
+  <details style="margin-top:14px"><summary><b>Manuel Şarkı Ekle</b> (İsteğe bağlı yedek kütüphane)</summary>
+<input id="aTitle" placeholder="Şarkı adı"><input id="aArtist" placeholder="Sanatçı"><textarea id="aLyrics" placeholder="Sözleri buraya yapıştır"></textarea>
+<button id="addSong" class="alt">Kütüphaneye ekle</button> <span id="addMsg" class="msg"></span>
+<hr style="opacity:.2"><p style="margin:6px 0"><b>Dosyadan toplu ekle</b> (.txt)</p>
+<input id="file" type="file" accept=".txt,text/plain" multiple>
+<p class="sub" style="margin:4px 0">Dosya formatı: her şarkı <code>### Şarkı Adı | Sanatçı</code> satırıyla başlar, altına sözler gelir.</p>
+<p class="sub">Yerel kütüphanede şu an <b id="cnt"></b> şarkı var.</p></details>
+</section>
+
+<section id="game" class="card hide">
+  <div class="bar"><span id="who"></span><span id="round"></span><span id="scores"></span></div>
+  <div class="word" id="target"></div>
+  <div class="timer"><i id="tbar"></i></div>
+  <div class="bar" style="margin-top:6px"><span id="time"></span><span id="picks"></span></div>
+  <div class="search-row">
+    <input id="q" placeholder="Genius'ta şarkı veya sanatçı ara (Enter'a bas)…" autocomplete="off">
+    <button id="searchBtn">Ara</button>
+  </div>
+  <div id="songs"></div>
+  <div id="lyricsBox" class="hide"><div id="warn" class="hide" style="background:var(--bad);color:#fff;border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:8px"></div><h3 id="stitle" style="margin:8px 0"></h3><div class="lyrics" id="lyrics"></div></div>
+  <div class="msg" id="msg"></div>
+  <button id="next" class="hide">Sonraki tur</button>
+</section>
+
+<section id="end" class="card hide">
+  <div class="big">🏆</div><h2 id="result" style="text-align:center"></h2>
+  <div class="row"><button id="again">Tekrar oyna</button></div>
+</section>
+</main>
+<script>
+const API_URL="";
+const EXTRA_WORDS=[
+  "gece","sokak","para","yalan","ateş","dünya","kalp","rüya","gölge","zaman",
+  "yağmur","karanlık","yıldız","istanbul","şehir","duman","ölüm","hayat","gözlerin",
+  "aşk","sabah","yol","korku","deniz","rüzgar","güneş","yalnız","dert","sevgi",
+  "kan","savaş","barış","özgür","kader","umut","nefes","sesin","ellerin"
+];
+const SONGS=[
+{t:"Gece Treni",a:"Örnek Grup",l:"gece boyunca yol aldık sessizce\nışık yanıyor uzakta bir yerde\nrüzgar savuruyor saçlarını\nben seni bekliyorum gece boyunca"},
+{t:"Deniz Kenarı",a:"Örnek Grup",l:"deniz dalgalarla konuşur sabaha dek\nyağmur yağar gözlerinde bir an\nsen gelirsen deniz sakinleşir\nışık olur yolumuza her sabah"}
+];
+const norm=s=>s.toLocaleLowerCase("tr").replace(/[^a-zçğıöşüâîû]/g,"");
+const $=id=>document.getElementById(id);
+let st,searchTimer;
+let LIB=[...SONGS];
+try{const sv=JSON.parse(localStorage.getItem("kelimeavi_songs")||"[]");if(Array.isArray(sv))LIB=LIB.concat(sv)}catch(e){}
+function saveLib(){try{localStorage.setItem("kelimeavi_songs",JSON.stringify(LIB.slice(SONGS.length)))}catch(e){}}
+function cnt(){$("cnt").textContent=LIB.length}
+
+fetch(API_URL+"/ara?q=test").then(r=>{
+  if(r.ok){$("gStatus").textContent="● Genius Aktif";$("gStatus").style.color="var(--ok)"}
+}).catch(()=>{
+  $("gStatus").textContent="○ Bağlantı Hatası";$("gStatus").style.color="var(--bad)"
+});
+
+$("file").onchange=async e=>{
+  let added=0;
+  for(const f of e.target.files){
+    const txt=await f.text();
+    txt.split(/^###\s*/m).forEach(part=>{
+      if(!part.trim())return;
+      const nl=part.indexOf("\n");if(nl<0)return;
+      const head=part.slice(0,nl).split("|"),lyr=part.slice(nl+1).trim();
+      const t=head[0].trim(),a=(head[1]||"-").trim();
+      if(t&&lyr){LIB.push({t,a,l:lyr});added++}
+    });
+  }
+  saveLib();cnt();e.target.value="";
+  $("addMsg").textContent=added?added+" şarkı eklendi.":"Şarkı bulunamadı. Formatı kontrol et.";
+};
+$("addSong").onclick=()=>{const t=$("aTitle").value.trim(),a=$("aArtist").value.trim(),l=$("aLyrics").value.trim();
+  if(!t||!l){$("addMsg").textContent="Ad ve söz gerekli.";return}
+  LIB.push({t,a:a||"-",l});saveLib();cnt();$("aTitle").value=$("aArtist").value=$("aLyrics").value="";$("addMsg").textContent="Eklendi."};
+cnt();
+
+function start(players){
+  st={players,round:0,total:players===2?6:5,scores:[0,0],cur:0,timer:null};
+  $("menu").classList.add("hide");$("end").classList.add("hide");$("game").classList.remove("hide");newRound();
+}
+
+function newRound(){
+  const poolSet=new Set(EXTRA_WORDS.map(norm));
+  LIB.forEach(s=>s.l.split(/\s+/).map(norm).forEach(w=>{if(w.length>=4)poolSet.add(w)}));
+  const pool=[...poolSet];
+  st.word=pool[Math.floor(Math.random()*pool.length)];
+  st.used=new Set();st.picks=3;$("q").value="";st.found=0;st.wrong=0;st.open=null;st.over=false;st.time=60;
+  st.cur=st.players===2?st.round%2:0;st.round++;
+  $("target").textContent=st.word.toLocaleUpperCase("tr");
+  $("who").textContent=st.players===2?"Sıra: Oyuncu "+(st.cur+1):"Tek kişilik";
+  $("round").textContent="Tur "+st.round+"/"+st.total;
+  $("lyricsBox").classList.add("hide");$("next").classList.add("hide");$("msg").textContent="Kelimenin geçeceğini düşündüğün şarkıyı Genius'ta ara ve seç.";
+  $("songs").textContent="Aramaya başla: şarkı adı veya sanatçı yaz.";
+  renderScores();updatePicks();
+  clearInterval(st.timer);clearTimeout(st.auto);st.t0=Date.now();
+  st.timer=setInterval(tick,200);tick();
+}
+
+function tick(){
+  const left=Math.max(0,st.time-(Date.now()-st.t0)/1000);
+  $("time").textContent="⏱ "+Math.ceil(left)+" sn";$("tbar").style.width=(left/st.time*100)+"%";
+  if(left<=0&&!st.over)finish(false);
+}
+
+async function searchGenius(){
+  const box=$("songs");
+  const rawQ=$("q").value.trim();
+  if(!rawQ){box.textContent="Aramaya başla: şarkı adı veya sanatçı yaz.";return}
+  box.textContent="Genius'ta aranıyor...";
+  try{
+    const res=await fetch(`${API_URL}/ara?q=${encodeURIComponent(rawQ)}`);
+    const hits=await res.json();
+    box.textContent="";
+    if(!Array.isArray(hits)||!hits.length){
+      box.textContent="Genius'ta sonuç bulunamadı.";return;
+    }
+    hits.forEach(s=>{
+      const key="g_"+s.id;
+      const b=document.createElement("button");
+      b.className="song"+(st.used.has(key)?" used":"");
+      b.textContent=s.title;
+      const sm=document.createElement("small");sm.textContent=s.artist;b.appendChild(sm);
+      b.onclick=()=>openGeniusSong(s.id,s.title,s.artist);
+      box.appendChild(b);
+    });
+  }catch(e){
+    const q=norm(rawQ);
+    const localHits=LIB.map((s,i)=>[s,i]).filter(([s])=>norm(s.t+s.a).includes(q)).slice(0,6);
+    box.textContent="";
+    if(!localHits.length){
+      box.textContent="Sunucu yanıt vermedi ve yerel kütüphanede eşleşme yok.";return;
+    }
+    localHits.forEach(([s,i])=>{
+      const key="l_"+i;
+      const b=document.createElement("button");b.className="song"+(st.used.has(key)?" used":"");
+      b.textContent=s.t;const sm=document.createElement("small");sm.textContent=s.a+" (Yerel)";b.appendChild(sm);
+      b.onclick=()=>renderLyrics(key,s.t,s.a,s.l);box.appendChild(b);
+    });
+  }
+}
+
+$("searchBtn").onclick=searchGenius;
+$("q").onkeypress=e=>{if(e.key==="Enter")searchGenius()};
+$("q").oninput=()=>{
+  clearTimeout(searchTimer);
+  if($("q").value.trim().length>=2){
+    searchTimer=setTimeout(searchGenius,500);
+  }
+};
+
+async function openGeniusSong(id,title,artist){
+  const key="g_"+id;
+  if(st.over||st.open!==null||st.used.has(key))return;
+  $("msg").textContent="Şarkı sözleri Genius'tan çekiliyor...";
+  try{
+    const res=await fetch(`${API_URL}/sozler?id=${id}`);
+    const data=await res.json();
+    const lyr=(data.lyrics||"").trim();
+    if(!lyr){
+      $("msg").textContent="Bu şarkının sözleri Genius'ta bulunamadı, başka şarkı seç.";
+      return;
+    }
+    renderLyrics(key,title,artist,lyr);
+  }catch(e){
+    $("msg").textContent="Sözler alınırken sunucu hatası oluştu.";
+  }
+}
+
+function renderLyrics(key,title,artist,lyr){
+  if(st.over||st.open!==null||st.used.has(key))return;
+  st.used.add(key);st.open=key;st.picks--;updatePicks();
+  document.querySelectorAll(".song").forEach(btn=>{
+    if(btn.firstChild&&btn.firstChild.textContent===title)btn.classList.add("used");
+  });
+  $("stitle").textContent=title+" — "+artist;
+  const L=$("lyrics");L.textContent="";st.total_in=0;
+  lyr.split("\n").forEach(line=>{
+    line.split(/\s+/).forEach(w=>{
+      if(!w)return;
+      const sp=document.createElement("span");sp.className="w";sp.textContent=w+" ";
+      sp.onclick=()=>clickWord(sp,w);L.appendChild(sp);
+      if(norm(w)===st.word)st.total_in++;
+    });
+    L.appendChild(document.createElement("br"));
+  });
+  $("lyricsBox").classList.remove("hide");
+  const wn=$("warn");
+  if(st.total_in===0){
+    wn.textContent="⚠️ Bu şarkıda aradığın kelime yok! Bir şarkı hakkın yandı.";
+    wn.classList.remove("hide");st.open=null;
+    $("msg").textContent="Sözler aşağıda, istersen kontrol et. Başka bir şarkı arayabilirsin.";
+    if(st.picks<=0)finish(false);
+  }else{
+    wn.classList.add("hide");
+    $("msg").textContent="Kelime burada geçiyor! Bir tanesine dokun.";
+  }
+}
+
+function clickWord(sp,w){
+  if(st.over||sp.classList.contains("found"))return;
+  if(norm(w)===st.word){
+    sp.classList.add("found");st.found++;
+    finish(true);
+  }else{
+    sp.classList.add("wrong");if(st.total_in>0)st.wrong++;
+    setTimeout(()=>sp.classList.remove("wrong"),500);
+  }
+}
+
+function updatePicks(){$("picks").textContent="Şarkı hakkı: "+st.picks}
+function renderScores(){$("scores").textContent=st.players===2?"P1 "+st.scores[0]+" • P2 "+st.scores[1]:"Puan: "+st.scores[0]}
+
+function finish(win){
+  st.over=true;clearInterval(st.timer);
+  const left=Math.max(0,st.time-(Date.now()-st.t0)/1000);
+  let pts=0;if(win)pts=Math.max(1,Math.round(10+left/3-st.wrong*2));
+  st.scores[st.cur]+=pts;renderScores();
+  $("msg").textContent=win?"Harika! +"+pts+" puan":"Süre bitti veya hakların tükendi, puan yok. Yeni kelimeye geçiliyor…";
+  if(!win){const r=st.round;clearTimeout(st.auto);st.auto=setTimeout(()=>{if(st.round===r&&st.over)adv()},3000)}
+  const lastRound=st.round>=st.total;
+  $("next").textContent=lastRound?"Sonucu gör":"Sonraki tur";$("next").classList.remove("hide");
+}
+
+function adv(){clearTimeout(st.auto);st.round>=st.total?endGame():newRound()}
+$("next").onclick=adv;
+
+function endGame(){
+  $("game").classList.add("hide");$("end").classList.remove("hide");
+  const [a,b]=st.scores;
+  $("result").textContent=st.players===1?"Toplam puan: "+a:(a===b?"Berabere! "+a+" – "+b:"Oyuncu "+(a>b?1:2)+" kazandı! "+a+" – "+b);
+}
+
+$("solo").onclick=()=>start(1);$("duo").onclick=()=>start(2);
+$("again").onclick=()=>{$("end").classList.add("hide");$("menu").classList.remove("hide")};
+</script></body></html>
