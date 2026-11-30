@@ -1,5 +1,6 @@
 import os
 import re
+import requests
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import lyricsgenius
@@ -7,22 +8,9 @@ import lyricsgenius
 app = Flask(__name__, static_folder='.')
 CORS(app)
 
-# Render'da Environment Variable olarak ekleyeceğiz (İstersen tırnak içine kendi token'ını da yazabilirsin)
-GENIUS_TOKEN = os.environ.get("GENIUS_TOKEN", "BURAYA_TOKEN_YAZ")
-
+GENIUS_TOKEN = os.environ.get("GENIUS_TOKEN", "")
 genius = lyricsgenius.Genius(GENIUS_TOKEN)
 genius.verbose = False
-genius.remove_section_headers = True
-genius.skip_non_songs = True
-
-def sozleri_temizle(metin):
-    if not metin:
-        return ""
-    metin = re.sub(r'\d*Embed$', '', metin)
-    lines = metin.split('\n')
-    if lines and "Contributors" in lines[0]:
-        lines = lines[1:]
-    return '\n'.join(lines).strip()
 
 @app.route('/')
 def index():
@@ -53,8 +41,35 @@ def sozler():
     if not song_id:
         return jsonify({'lyrics': ''})
     try:
-        lyrics = genius.lyrics(song_id=int(song_id))
-        return jsonify({'lyrics': sozleri_temizle(lyrics)})
+        # 1. Genius API'den şarkı adı ve sanatçıyı al (API engellenmez)
+        song_info = genius.song(int(song_id))['song']
+        title = song_info['title']
+        artist = song_info['primary_artist']['name']
+        
+        # Parantez içindeki (feat. ...) kısımlarını temizle ki daha net eşleşsin
+        clean_title = re.sub(r'\(.*?\)', '', title).strip()
+
+        # 2. Bulut sunucuları engellemeyen LRCLIB API'den sözleri çek
+        r = requests.get(
+            "https://lrclib.net/api/get",
+            params={"artist_name": artist, "track_name": clean_title},
+            timeout=10
+        )
+        if r.status_code == 200 and r.json().get("plainLyrics"):
+            return jsonify({'lyrics': r.json()["plainLyrics"]})
+
+        # Tam eşleşme çıkmazsa LRCLIB arama ucunu dene
+        r2 = requests.get(
+            "https://lrclib.net/api/search",
+            params={"q": f"{artist} {clean_title}"},
+            timeout=10
+        )
+        if r2.status_code == 200:
+            for item in r2.json():
+                if item.get("plainLyrics"):
+                    return jsonify({'lyrics': item["plainLyrics"]})
+
+        return jsonify({'lyrics': ''})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
